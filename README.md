@@ -1,5 +1,3 @@
-# s2rn
-
 <!--START_SECTION:waka-->
 
 ```txt

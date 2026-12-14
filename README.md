@@ -1,3 +1,5 @@
+[![Starred on StarSwap](https://www.fenriryt.me/badge/s2rn)](https://www.fenriryt.me/u/s2rn?ref=badge)
+
 <!--START_SECTION:waka-->
 
 ```txt

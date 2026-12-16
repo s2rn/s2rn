@@ -9,10 +9,15 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 README = ROOT / "README.md"
 COMMIT_MESSAGE = "chore: update wakatime stats"
+FLAT = "⣀"
+NAME_WIDTH = 22
+TIME_WIDTH = 21
+BAR_WIDTH = 40
+MAX_COLUMNS = 92
 
 TOTAL_LINE = re.compile(r"^(Total Time: )([\d,]+) hrs (\d+) mins$", re.M)
 LANGUAGE_LINE = re.compile(
-    r"^(.{21} )([\d,]+) hrs (\d+) mins *( [⣿⣶⣦⣤⣀]{40} (\d+\.\d+) %)$",
+    r"^(.{21} )([\d,]+) hrs (\d+) mins +([⣿⣶⣦⣤⣀]+) +(\d+\.\d+) %$",
     re.M
 )
 
@@ -22,6 +27,14 @@ def to_minutes(hours, minutes):
 def format_time(value):
     hours, minutes = divmod(value, 60)
     return f"{hours:,} hrs {minutes} mins"
+
+def layout(rows, times):
+    time_width = max([TIME_WIDTH] + [len(text) for text in times])
+    percent_width = max(len(row[5]) for row in rows)
+    stats = [row[4].rstrip(FLAT) for row in rows]
+    room = MAX_COLUMNS - NAME_WIDTH - time_width - percent_width - 4
+    bar_width = max(min(BAR_WIDTH, room), max(len(item) for item in stats))
+    return time_width, percent_width, bar_width, stats
 
 def window(timestamp):
     moment = datetime.fromtimestamp(timestamp, timezone.utc)
@@ -93,17 +106,20 @@ def update(content, added):
         raise ValueError("Invalid WakaTime section")
 
     total = to_minutes(total_line[2], total_line[3])
-    values = iter(distribute(
+    values = distribute(
         [to_minutes(row[2], row[3]) for row in rows],
         [float(row[5]) for row in rows],
         total,
         added
-    ))
-
-    content = LANGUAGE_LINE.sub(
-        lambda row: f"{row[1]}{format_time(next(values)):<21}{row[4]}",
-        content
     )
+    times = [format_time(value) for value in values]
+    time_width, percent_width, bar_width, stats = layout(rows, times)
+
+    lines = iter(
+        f"{row[1]}{text:<{time_width}} {stat.ljust(bar_width, FLAT)} {row[5]:>{percent_width}} %"
+        for row, text, stat in zip(rows, times, stats)
+    )
+    content = LANGUAGE_LINE.sub(lambda _: next(lines), content)
 
     return TOTAL_LINE.sub(
         lambda row: f"{row[1]}{format_time(total + added)}",
